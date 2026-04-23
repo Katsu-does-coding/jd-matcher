@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JD Matcher - Candidate Analyzer</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    html {
+      --color-background-primary: #ffffff;
+      --color-background-secondary: #f5f5f5;
+      --color-text-primary: #1a1a1a;
+      --color-text-secondary: #666666;
+      --color-border-tertiary: rgba(0, 0, 0, 0.1);
+      --color-border-secondary: rgba(0, 0, 0, 0.2);
+      --border-radius-md: 8px;
+      --border-radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+      --color-background-info: #e6f1fb;
+      --color-text-info: #0c447c;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html {
+        --color-background-primary: #1a1a1a;
+        --color-background-secondary: #2d2d2d;
+        --color-text-primary: #ffffff;
+        --color-text-secondary: #b0b0b0;
+        --color-border-tertiary: rgba(255, 255, 255, 0.15);
+        --color-border-secondary: rgba(255, 255, 255, 0.3);
+        --color-background-info: #042c53;
+        --color-text-info: #b5d4f4;
+      }
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+
+    h2 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 1rem;
+    }
+
+    h3 {
+      font-size: 16px;
+      font-weight: 500;
+      margin-bottom: 1rem;
+    }
+
+    .section {
+      margin-bottom: 2rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      padding: 12px;
+      border: 0.5px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-md);
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 13px;
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      resize: vertical;
+    }
+
+    textarea:focus {
+      outline: none;
+      border: 0.5px solid var(--color-border-secondary);
+    }
+
+    button {
+      padding: 10px 16px;
+      border-radius: var(--border-radius-md);
+      border: 0.5px solid var(--color-border-secondary);
+      background: var(--color-background-secondary);
+      color: var(--color-text-primary);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      transition: background-color 0.2s;
+    }
+
+    button:hover {
+      background-color: var(--color-border-secondary);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.primary {
+      background: var(--color-background-info);
+      color: var(--color-text-info);
+      border: 0.5px solid var(--color-text-info);
+    }
+
+    button.primary:hover {
+      opacity: 0.9;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 1rem;
+    }
+
+    .button-group button {
+      flex: 1;
+    }
+
+    .extracted-section {
+      display: none;
+      border-top: 0.5px solid var(--color-border-tertiary);
+      padding-top: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .extracted-section.visible {
+      display: block;
+    }
+
+    .info-card {
+      background: var(--color-background-secondary);
+      border-radius: var(--border-radius-md);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      font-size: 13px;
+    }
+
+    .info-item {
+      grid-column: 1 / -1;
+    }
+
+    .info-label {
+      color: var(--color-text-secondary);
+      display: block;
+      margin-bottom: 2px;
+      font-size: 12px;
+    }
+
+    .info-value {
+      color: var(--color-text-primary);
+      font-weight: 500;
+      font-size: 14px;
+    }
+
+    .warning-section {
+      display: none;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 0.5px solid var(--color-border-tertiary);
+    }
+
+    .warning-section.visible {
+      display: block;
+    }
+
+    .warning-box {
+      padding: 8px 12px;
+      background: #faeeda;
+      border-radius: var(--border-radius-md);
+      border-left: 3px solid #ba7517;
+      color: #854f0b;
+      font-size: 12px;
+    }
+
+    .warning-box strong {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .error-section {
+      display: none;
+      padding: 12px;
+      background: #fcebeb;
+      border: 0.5px solid #e24b4a;
+      border-radius: var(--border-radius-md);
+      color: #a32d2d;
+      font-size: 13px;
+      margin-bottom: 1rem;
+    }
+
+    .error-section.visible {
+      display: block;
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+    }
+
+    .full-width {
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="section">
+      <h2>JD Matcher - Candidate Analyzer</h2>
+      
+      <div class="error-section" id="errorSection"></div>
+
+      <div style="margin-bottom: 1.5rem;">
+        <label for="candidateInput">Paste CV, LinkedIn Profile, or Notes</label>
+        <textarea id="candidateInput" placeholder="Paste candidate CV, LinkedIn profile text, or recruitment notes here..."></textarea>
+      </div>
+
+      <button class="full-width" onclick="extractCandidate()">Extract Candidate Info</button>
+    </div>
+
+    <div class="extracted-section" id="extractedSection">
+      <h3>Extracted Profile</h3>
+      
+      <div class="info-card">
+        <div class="info-grid">
+          <div>
+            <span class="info-label">Name</span>
+            <span class="info-value" id="extractName">—</span>
+          </div>
+          <div>
+            <span class="info-label">Experience</span>
+            <span class="info-value" id="extractYears">—</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Current Role</span>
+            <span class="info-value" id="extractRole">—</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Top Skills</span>
+            <span class="info-value" id="extractSkills">—</span>
+          </div>
+        </div>
+        
+        <div class="warning-section" id="warningSection">
+          <div class="warning-box">
+            <strong>⚠ Language constraint detected</strong>
+            <div id="warningText"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="button-group">
+        <button onclick="resetForm()">Clear</button>
+        <button class="primary" onclick="handleRunJDMatcher()">Run JD Matcher ↗</button>
+      </div>
+
+      <div style="font-size: 12px; color: var(--color-text-secondary); margin-top: 1rem; padding: 12px; background: var(--color-background-secondary); border-radius: var(--border-radius-md);">
+        <strong>Note:</strong> Clicking "Run JD Matcher" will copy the command to your clipboard. Paste it in your Claude chat to run the full analysis with access to all JDs from your Google Drive folder.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let candidateData = null;
+
+    function extractCandidate() {
+      const input = document.getElementById('candidateInput').value.trim();
+      if (!input) {
+        showError('Please paste candidate information');
+        return;
+      }
+
+      document.getElementById('extractedSection').classList.remove('visible');
+      document.getElementById('errorSection').classList.remove('visible');
+
+      const prompt = `Extract candidate information from this text. Return ONLY valid JSON (no markdown, no code blocks):
+
+${input.substring(0, 2000)}
+
+Return this exact JSON structure:
+{
+  "name": "string or null",
+  "role": "string or null",
+  "years": "number or null",
+  "skills": ["skill1", "skill2", "skill3"],
+  "language_constraints": "string or null (note if Japanese is mentioned as weak/entry-level)"
+}`;
+
+      fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 300,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      })
+      .then(r => r.json())
+      .then(data => {
+        try {
+          const text = data.content[0].text;
+          const json = JSON.parse(text);
+          displayExtracted(json, input);
+        } catch (e) {
+          showError('Could not parse candidate info. Make sure to include relevant details (name, experience, skills).');
+        }
+      })
+      .catch(err => {
+        showError('API error: ' + err.message + '. Make sure you have a valid API key configured.');
+      });
+    }
+
+    function displayExtracted(json, originalText) {
+      document.getElementById('extractName').textContent = json.name || '—';
+      document.getElementById('extractYears').textContent = json.years ? json.years + ' years' : '—';
+      document.getElementById('extractRole').textContent = json.role || '—';
+      document.getElementById('extractSkills').textContent = (json.skills && json.skills.length > 0) ? json.skills.join(', ') : '—';
+      
+      if (json.language_constraints) {
+        document.getElementById('warningSection').classList.add('visible');
+        document.getElementById('warningText').textContent = json.language_constraints;
+      } else {
+        document.getElementById('warningSection').classList.remove('visible');
+      }
+
+      candidateData = { ...json, originalText };
+      document.getElementById('extractedSection').classList.add('visible');
+      document.getElementById('errorSection').classList.remove('visible');
+    }
+
+    function handleRunJDMatcher() {
+      if (!candidateData) {
+        showError('Please extract candidate info first');
+        return;
+      }
+
+      const command = `/jd-matcher\n\n${candidateData.originalText}`;
+      
+      navigator.clipboard.writeText(command).then(() => {
+        alert('Command copied to clipboard!\n\nNow:\n1. Open your Claude chat\n2. Paste the command\n3. The JD Matcher will run with full access to your JD database');
+      }).catch(() => {
+        alert('Copy failed. Please manually copy this command:\n\n' + command);
+      });
+    }
+
+    function resetForm() {
+      document.getElementById('candidateInput').value = '';
+      document.getElementById('extractedSection').classList.remove('visible');
+      document.getElementById('errorSection').classList.remove('visible');
+      candidateData = null;
+    }
+
+    function showError(msg) {
+      const errorSection = document.getElementById('errorSection');
+      errorSection.textContent = msg;
+      errorSection.classList.add('visible');
+    }
+  </script>
+</body>
+</html>
